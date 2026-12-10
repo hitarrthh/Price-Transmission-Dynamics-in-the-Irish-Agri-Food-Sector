@@ -60,7 +60,16 @@ class RunLog:
                 }
             )
 
-
+def read_from_mongo(db):
+    rows = []
+    for doc in db[SRC_COLLECTION].fin({},{'_id':0}):
+        for rec in doc['recprds']:
+            rows.append({
+                'month':doc['month'],
+                'base':doc['base'],
+                **rec
+            })
+    return pd.DataFrame(rows)
 
 
 
