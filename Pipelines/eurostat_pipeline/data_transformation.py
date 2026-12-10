@@ -12,8 +12,8 @@ BASE_YEAR = 2020
 BASE_MODE='avg'
 ADD_YOY= False #Not sure if i will add this
 EXPECTED_MONTHS=81
-XPECTED_COUNTRIES = {'EU27_2020','IE','BE','DE','FR'}
-TED_CATEGORIES = {"CP011", "CP0111", "CP0112", "CP0113", "CP0114", "CP0115",
+EXPECTED_COUNTRIES = {'EU27_2020','IE','BE','DE','FR'}
+EXPECTED_CATEGORIES = {"CP011", "CP0111", "CP0112", "CP0113", "CP0114", "CP0115",
                        "CP0116", "CP0117", "CP0118", "CP0119", "CP012"}
 AGGREGATES = {'EU27_2020'}
 SERIES_KEY = ["country_code", "category_code"]
@@ -71,5 +71,18 @@ def read_from_mongo(db):
             })
     return pd.DataFrame(rows)
 
+def validate_shape(df,rl):
+    rl.check('row_count',len(df) == EXPECTED_MONTHS*len(EXPECTED_COUNTRIES)*len(EXPECTED_CATEGORIES),f"len(df) rows")
+    rl.check('month_count', EXPECTED_MONTHS == df['month'].nunique(),f'{df['month']}.nunique() Months')
+    rl.check('countries',EXPECTED_COUNTRIES == set(df['country_code']),f'{df['country_code'].unique()} Countries')
+    rl.check('categories',EXPECTED_CATEGORIES == set(df['category_code']), f'{ df['category_code'].unique() } Categories'  )
+    rl.check('no_duplicates',not df.duplicated(['month','country_code','category_code']).any())
+    rl.check('no_nulls',not df[['month','country_code','category_code']].isna().any().any())
+    rl.check('ingle_base',set(df['base']) == {'2025=100'}, set(df['base']) )
 
-
+    full = df.groupby(SERIES_KEY).size()
+    rl.check('complete_series', (full == EXPECTED_MONTHS).all(), f'{len(full)} Series')
+    
+    months = pd.period_range('2020-01',periods = EXPECTED_MONTHS,freq='M').strftime('%Y-%m')
+    rl.check('no_month_gaps',set(months) == set(df['month']))
+    
