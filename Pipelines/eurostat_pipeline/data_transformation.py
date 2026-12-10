@@ -10,13 +10,14 @@ MONGO_DB = 'food'
 SRC_COLLECTION = 'hicp_food_monthly'
 BASE_YEAR = 2020
 BASE_MODE='avg'
-ADD_YOY= False #Not sure if i will add this
 EXPECTED_MONTHS=81
 EXPECTED_COUNTRIES = {'EU27_2020','IE','BE','DE','FR'}
 EXPECTED_CATEGORIES = {"CP011", "CP0111", "CP0112", "CP0113", "CP0114", "CP0115",
                        "CP0116", "CP0117", "CP0118", "CP0119", "CP012"}
 AGGREGATES = {'EU27_2020'}
 SERIES_KEY = ["country_code", "category_code"]
+
+FINAL_COLS = ['country_code','country_name','is_aggregate','category_code','category_name','month_date','month_label','ndex_2025','index_2020']
 log = logging.getLogger("transform_eurostat")
 
 class RunLog:
@@ -116,3 +117,17 @@ def rebase(df, rl):
     out = out.join(bases, on=SERIES_KEY)
     out["index_2020"] = out["index_2025"] / out["base_value"] * 100
     return out.drop(columns="base_value"), bases
+
+def build_final_table(df,rl):
+    out = df.copy()
+    out['is_aggregate'] = out['country_name'].isin(AGGREGATES)
+    out['month_label'] = out['month_date'].dt.strftime('%m/%Y')
+    out = out[FINAL_COLS].sorted(['month_date','country_code','category_code']).reset_index(drop = True)
+
+    rl.check('final_columns',list(out.columns) == FINAL_COLS)
+    rl.check('final_row_count',len(out) == 4455,f'{len(out)} rows')
+    rl.check('final_key_unique', not out.duplicated(['month_date','country_code','category_code']).any())
+    rl.check('final_index_check',out['index_2020'].notna().all() and ( out['index_2020'] > 0 ).all())
+
+    return out
+
