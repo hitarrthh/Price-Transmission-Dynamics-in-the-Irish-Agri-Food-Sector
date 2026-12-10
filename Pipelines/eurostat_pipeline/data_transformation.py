@@ -85,4 +85,15 @@ def validate_shape(df,rl):
     
     months = pd.period_range('2020-01',periods = EXPECTED_MONTHS,freq='M').strftime('%Y-%m')
     rl.check('no_month_gaps',set(months) == set(df['month']))
-    
+
+def clean_types_and_names(df):
+    out = df.copy()
+    out['month_date'] = pd.to_datetime(out['month'],format='%Y-%m')
+    for c in ['country_code','country_name','category_code','category_name']:
+        out[c] = out[c].astype('string').str.strip()
+    out['index_value'] = pd.to_numeric(out['index_value'],errors = 'raise').astype('float64')
+
+    out = out.rename(columns = {'index_value':'index_2025'})
+    out = out.drop(columns=['month','base'])
+
+    return out
