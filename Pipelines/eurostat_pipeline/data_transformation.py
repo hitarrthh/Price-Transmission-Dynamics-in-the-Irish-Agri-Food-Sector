@@ -97,3 +97,22 @@ def clean_types_and_names(df):
     out = out.drop(columns=['month','base'])
 
     return out
+
+def rebase(df, rl):
+    out = df.copy()
+    if BASE_MODE == "avg":
+        base_rows = out[out["month_date"].dt.year == BASE_YEAR]
+        counts = base_rows.groupby(SERIES_KEY).size()
+        rl.check("base_year_complete", (counts == 12).all() and len(counts) == 55,
+                 f"{len(counts)} series, months per series {counts.min()}-{counts.max()}")
+        bases = base_rows.groupby(SERIES_KEY)["index_2025"].mean()
+    elif BASE_MODE == "jan":
+        base_rows = out[out["month_date"] == pd.Timestamp(f"{BASE_YEAR}-01-01")]
+        rl.check("base_month_present", len(base_rows) == 55, f"{len(base_rows)} series")
+        bases = base_rows.set_index(SERIES_KEY)["index_2025"]
+    else:
+        raise ValueError("BASE_MODE must be 'avg' or 'jan'")
+    bases = bases.rename("base_value")
+    out = out.join(bases, on=SERIES_KEY)
+    out["index_2020"] = out["index_2025"] / out["base_value"] * 100
+    return out.drop(columns="base_value"), bases
