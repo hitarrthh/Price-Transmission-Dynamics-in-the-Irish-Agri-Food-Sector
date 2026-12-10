@@ -17,7 +17,7 @@ EXPECTED_CATEGORIES = {"CP011", "CP0111", "CP0112", "CP0113", "CP0114", "CP0115"
 AGGREGATES = {'EU27_2020'}
 SERIES_KEY = ["country_code", "category_code"]
 
-FINAL_COLS = ['country_code','country_name','is_aggregate','category_code','category_name','month_date','month_label','ndex_2025','index_2020']
+FINAL_COLS = ['country_code','country_name','is_aggregate','category_code','category_name','month_date','month_label','index_2025','index_2020']
 log = logging.getLogger("transform_eurostat")
 
 class RunLog:
@@ -26,7 +26,7 @@ class RunLog:
         self.checks = []
         self.run_id = None
         if db is not None:
-            run_id = db.pipeline_runs.insert_one(
+            self.run_id = db.pipeline_runs.insert_one(
                 {
                     'stage':'transform_eurostat',
                     'started_at': datetime.now(timezone.utc),
@@ -50,7 +50,7 @@ class RunLog:
                     'dataset':'eurostat_hicp',
                     'stage':'transform',
                     'run_id':self.run_id,
-                    'loggin_at':datetime.now(timezone.utc),
+                    'logging_at':datetime.now(timezone.utc),
                     'checks':self.checks
                 }
             )
@@ -63,8 +63,8 @@ class RunLog:
 
 def read_from_mongo(db):
     rows = []
-    for doc in db[SRC_COLLECTION].fin({},{'_id':0}):
-        for rec in doc['recprds']:
+    for doc in db[SRC_COLLECTION].find({},{'_id':0}):
+        for rec in doc['records']:
             rows.append({
                 'month':doc['month'],
                 'base':doc['base'],
@@ -73,13 +73,13 @@ def read_from_mongo(db):
     return pd.DataFrame(rows)
 
 def validate_shape(df,rl):
-    rl.check('row_count',len(df) == EXPECTED_MONTHS*len(EXPECTED_COUNTRIES)*len(EXPECTED_CATEGORIES),f"len(df) rows")
-    rl.check('month_count', EXPECTED_MONTHS == df['month'].nunique(),f'{df['month']}.nunique() Months')
+    rl.check('row_count',len(df) == EXPECTED_MONTHS*len(EXPECTED_COUNTRIES)*len(EXPECTED_CATEGORIES),f"{len(df)} rows")
+    rl.check('month_count', EXPECTED_MONTHS == df['month'].nunique(),f'{df['month'].nunique()} Months')
     rl.check('countries',EXPECTED_COUNTRIES == set(df['country_code']),f'{df['country_code'].unique()} Countries')
     rl.check('categories',EXPECTED_CATEGORIES == set(df['category_code']), f'{ df['category_code'].unique() } Categories'  )
     rl.check('no_duplicates',not df.duplicated(['month','country_code','category_code']).any())
-    rl.check('no_nulls',not df[['month','country_code','category_code']].isna().any().any())
-    rl.check('ingle_base',set(df['base']) == {'2025=100'}, set(df['base']) )
+    rl.check('no_nulls',not df[['month','country_code','category_code','index_value']].isna().any().any())
+    rl.check('single_base',set(df['base']) == {'2025=100'}, set(df['base']) )
 
     full = df.groupby(SERIES_KEY).size()
     rl.check('complete_series', (full == EXPECTED_MONTHS).all(), f'{len(full)} Series')
@@ -120,9 +120,9 @@ def rebase(df, rl):
 
 def build_final_table(df,rl):
     out = df.copy()
-    out['is_aggregate'] = out['country_name'].isin(AGGREGATES)
+    out['is_aggregate'] = out['country_code'].isin(AGGREGATES)
     out['month_label'] = out['month_date'].dt.strftime('%m/%Y')
-    out = out[FINAL_COLS].sorted(['month_date','country_code','category_code']).reset_index(drop = True)
+    out = out[FINAL_COLS].sort_values(['month_date','country_code','category_code']).reset_index(drop = True)
 
     rl.check('final_columns',list(out.columns) == FINAL_COLS)
     rl.check('final_row_count',len(out) == 4455,f'{len(out)} rows')
