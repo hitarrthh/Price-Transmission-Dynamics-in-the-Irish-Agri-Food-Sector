@@ -1,0 +1,66 @@
+import argparse
+import logging
+import os
+import sys
+from datetime import datetime,timezone
+import numpy as np
+import pandas as pd
+
+MONGO_DB = 'food'
+SRC_COLLECTION = 'hicp_food_monthly'
+BASE_YEAR = 2020
+BASE_MODE='avg'
+ADD_YOY= False #Not sure if i will add this
+EXPECTED_MONTHS=81
+XPECTED_COUNTRIES = {'EU27_2020','IE','BE','DE','FR'}
+TED_CATEGORIES = {"CP011", "CP0111", "CP0112", "CP0113", "CP0114", "CP0115",
+                       "CP0116", "CP0117", "CP0118", "CP0119", "CP012"}
+AGGREGATES = {'EU27_2020'}
+SERIES_KEY = ["country_code", "category_code"]
+log = logging.getLogger("transform_eurostat")
+
+class RunLog:
+    def __init__(self,db):
+        self.db = db
+        self.checks = []
+        self.run_id = None
+        if db is not None:
+            run_id = db.pipeline_runs.insert_one(
+                {
+                    'stage':'transform_eurostat',
+                    'started_at': datetime.now(timezone.utc),
+                    'status':'running'
+                }
+            ).inserted_id
+
+        def check(self,name,passed,detail=""):
+            self.checks.append({'check':name,'status':bool(passed),'detail':str(detail)})
+
+            (log.info if passed else log.error)("%s %s %s", "PASS" if passed else "FAIL", name, detail)
+
+            if not passed:
+                raise ValueError(f'Check Failed: {name}, {detail}')
+        
+        def finish(self,status,**extra):
+            if self.db is None:
+                return
+            self.db.data_quality_log.insert_one(
+                {
+                    'dataset':'eurostat_hicp',
+                    'stage':'transform',
+                    'run_id':self.run_id,
+                    'loggin_at':datetime.now(timezone.utc),
+                    'checks':self.checks
+                }
+            )
+
+            self.db.pipeline_runs.update_one(
+                {'_id':self.run_id},
+                {'$set':{'status': status,'ended_at':datetime.now(timezone.utc),**extra}
+                }
+            )
+
+
+
+
+
