@@ -1,4 +1,3 @@
-import argparse
 import logging
 import os
 import sys
@@ -20,10 +19,9 @@ EXPECTED_MONTHS=81
 EXPECTED_COUNTRIES = {'IE','BE','DE','FR'}
 EXPECTED_CATEGORIES = {"CP011", "CP0111", "CP0112", "CP0113", "CP0114", "CP0115",
                        "CP0116", "CP0117", "CP0118", "CP0119", "CP012"}
-AGGREGATES = {'EU27_2020'}
 SERIES_KEY = ["country_code", "category_code"]
 
-FINAL_COLS = ['country_code','country_name','is_aggregate','category_code','category_name','month_date','month_label','index_2025','index_2020']
+FINAL_COLS = ['country_code','country_name','category_code','category_name','month_date','month_label','index_2025','index_2020']
 log = logging.getLogger("transform_eurostat")
 
 class RunLog:
@@ -126,8 +124,7 @@ def rebase(df, rl):
 
 def build_final_table(df,rl):
     out = df.copy()
-    out['is_aggregate'] = out['country_code'].isin(AGGREGATES)
-    out['month_label'] = out['month_date'].dt.strftime('%m/%Y')
+    out['month_label'] = out['month_date'].dt.strftime('%m-%Y')
     out = out[FINAL_COLS].sort_values(['month_date','country_code','category_code']).reset_index(drop = True)
 
     rl.check('final_columns',list(out.columns) == FINAL_COLS)
@@ -140,7 +137,7 @@ def build_final_table(df,rl):
 def save_csv(final,path=ROOT_DIR / "Datasets" / "Processed" / "eurostat_clean.csv"):
     os.makedirs(os.path.dirname(path),exist_ok=True)
     final.to_csv(path,index=False)
-    return path
+    return str(path)
 
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
