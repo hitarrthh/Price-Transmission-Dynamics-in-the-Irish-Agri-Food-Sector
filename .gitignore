@@ -2,3 +2,7 @@ APDV_Project_70__MSCDA_2026.pdf
 .DS_Store
 .env
 Data/
+.venv/
+venv/
+__pycache__/
+*.pyc
