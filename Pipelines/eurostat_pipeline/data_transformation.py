@@ -5,13 +5,19 @@ import sys
 from datetime import datetime,timezone
 import numpy as np
 import pandas as pd
+from pymongo import MongoClient
+from pathlib import Path
+from dotenv import load_dotenv
+load_dotenv()
 
+MONGODB_URL = os.getenv('MONGODB_URL')
+ROOT_DIR = Path(__file__).resolve().parents[2]
 MONGO_DB = 'food'
 SRC_COLLECTION = 'hicp_food_monthly'
 BASE_YEAR = 2020
 BASE_MODE='avg'
 EXPECTED_MONTHS=81
-EXPECTED_COUNTRIES = {'EU27_2020','IE','BE','DE','FR'}
+EXPECTED_COUNTRIES = {'IE','BE','DE','FR'}
 EXPECTED_CATEGORIES = {"CP011", "CP0111", "CP0112", "CP0113", "CP0114", "CP0115",
                        "CP0116", "CP0117", "CP0118", "CP0119", "CP012"}
 AGGREGATES = {'EU27_2020'}
@@ -34,7 +40,7 @@ class RunLog:
                 }
             ).inserted_id
 
-        def check(self,name,passed,detail=""):
+    def check(self,name,passed,detail=""):
             self.checks.append({'check':name,'status':bool(passed),'detail':str(detail)})
 
             (log.info if passed else log.error)("%s %s %s", "PASS" if passed else "FAIL", name, detail)
@@ -42,7 +48,7 @@ class RunLog:
             if not passed:
                 raise ValueError(f'Check Failed: {name}, {detail}')
         
-        def finish(self,status,**extra):
+    def finish(self,status,**extra):
             if self.db is None:
                 return
             self.db.data_quality_log.insert_one(
@@ -104,12 +110,12 @@ def rebase(df, rl):
     if BASE_MODE == "avg":
         base_rows = out[out["month_date"].dt.year == BASE_YEAR]
         counts = base_rows.groupby(SERIES_KEY).size()
-        rl.check("base_year_complete", (counts == 12).all() and len(counts) == 55,
+        rl.check("base_year_complete", (counts == 12).all() and len(counts) == 44,
                  f"{len(counts)} series, months per series {counts.min()}-{counts.max()}")
         bases = base_rows.groupby(SERIES_KEY)["index_2025"].mean()
     elif BASE_MODE == "jan":
         base_rows = out[out["month_date"] == pd.Timestamp(f"{BASE_YEAR}-01-01")]
-        rl.check("base_month_present", len(base_rows) == 55, f"{len(base_rows)} series")
+        rl.check("base_month_present", len(base_rows) == 44, f"{len(base_rows)} series")
         bases = base_rows.set_index(SERIES_KEY)["index_2025"]
     else:
         raise ValueError("BASE_MODE must be 'avg' or 'jan'")
@@ -125,9 +131,46 @@ def build_final_table(df,rl):
     out = out[FINAL_COLS].sort_values(['month_date','country_code','category_code']).reset_index(drop = True)
 
     rl.check('final_columns',list(out.columns) == FINAL_COLS)
-    rl.check('final_row_count',len(out) == 4455,f'{len(out)} rows')
+    rl.check('final_row_count',len(out) == 3564,f'{len(out)} rows')
     rl.check('final_key_unique', not out.duplicated(['month_date','country_code','category_code']).any())
     rl.check('final_index_check',out['index_2020'].notna().all() and ( out['index_2020'] > 0 ).all())
 
     return out
 
+def save_csv(final,path=ROOT_DIR / "Datasets" / "Processed" / "eurostat_clean.csv"):
+    os.makedirs(os.path.dirname(path),exist_ok=True)
+    final.to_csv(path,index=False)
+    return path
+
+def main():
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    
+
+    
+    db = MongoClient(os.getenv("MONGO_URI", MONGODB_URL))[MONGO_DB]
+    rl = RunLog(db)
+
+    try:
+        raw = read_from_mongo(db)
+        validate_shape(raw, rl)
+        df = clean_types_and_names(raw)
+        df, bases = rebase(df, rl)
+        final = build_final_table(df, rl)
+
+        db.rebase_bases.delete_many({})
+        db.rebase_bases.insert_many([
+            {"country_code": c, "category_code": k, "base_mode": BASE_MODE, "base_year": BASE_YEAR,
+             "base_value_2025_index": float(v), "saved_at": datetime.now(timezone.utc)}
+            for (c, k), v in bases.items()])
+
+        path = save_csv(final)
+        rl.finish("ok", rows=len(final), base_mode=BASE_MODE, output=path)
+        log.info("Saved %d rows to %s (base=%s)", len(final), path, BASE_MODE)
+    except Exception as e:
+        rl.finish("failed", error=str(e))
+        log.exception("Transform failed")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
