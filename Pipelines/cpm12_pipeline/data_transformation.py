@@ -17,3 +17,4 @@ df = spark.read \
     .load()
 
 df.show(50, truncate=False)
+df.printSchema()
