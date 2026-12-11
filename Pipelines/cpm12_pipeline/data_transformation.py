@@ -1,4 +1,11 @@
 from pyspark.sql import SparkSession
+from pyspark.sql.functions import min, max
+from pyspark.sql.functions import to_date
+from pyspark.sql.functions import asc , desc
+from pyspark.sql.functions import to_date
+from pyspark.sql.functions import trim,when,count
+
+
 
 # create spark session
 spark = SparkSession.builder \
@@ -50,3 +57,56 @@ df.printSchema()
 print("Total columns:", len(df.columns))
 
 df.select("Consumer Item").distinct().show(200, truncate=False)
+
+
+# Filter data from Jan 2020 to spet 2026
+df = df.filter(df["TLIST(M1)"].between("202001", "202609"))
+print("Total records:", df.count())
+df.select(min("TLIST(M1)"), max("TLIST(M1)")).show()
+
+# remaning the column names
+df = df.withColumnRenamed("C02363V03422", "consumer_item_code")
+df = df.withColumnRenamed("Consumer Item", "consumer_item")
+df = df.withColumnRenamed("Month", "month")
+df = df.withColumnRenamed("STATISTIC", "statistic")
+df = df.withColumnRenamed("STATISTIC Label", "statistic_label")
+df = df.withColumnRenamed("TLIST(M1)", "date")
+df = df.withColumnRenamed("UNIT", "currency")
+df = df.withColumnRenamed("VALUE", "price")
+
+df.printSchema()
+
+# using proper date format here and the data will be processed monthly wise
+df = df.withColumn("date", to_date(df["date"], "yyyyMM"))
+df.select("date").show()
+
+df.select("date").distinct().orderBy(asc("date")).show(100)
+print("Total months:", df.select("date").distinct().count())
+
+# check missing prices
+missing_prices = df.filter(trim(df["price"]) == "").count()
+print("missing_prices:", missing_prices)
+
+# Replace empty price values with NULL
+df = df.withColumn("price", when(trim(df["price"]) == "", None).otherwise(df["price"]))
+print("Missing prices:", df.filter(df["price"].isNull()).count())
+df.filter(df["price"].isNull()).count()
+
+# converting price column data type from string to double
+df = df.withColumn("price", df["price"].cast("double"))
+df.printSchema()
+
+#Dups check in item code
+df.groupBy("consumer_item_code", "date").count().filter("count > 1").show()
+df.groupBy("consumer_item_code", "consumer_item").count().show(200, truncate=False)
+
+
+# check which produt has 0 price
+prices = df.groupBy("consumer_item_code", "consumer_item").agg(count("price"))
+prices.filter("count(price) = 0").show(200, truncate=False)
+
+# check missing month for each product
+df.groupBy("consumer_item_code").count().filter("count < 81").show(200)
+
+# check zero or negative prices
+df.filter(df["price"] <= 0).show(200, truncate=False)
