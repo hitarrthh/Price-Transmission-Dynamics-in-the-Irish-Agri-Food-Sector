@@ -9,7 +9,7 @@ load_dotenv()
 
 API = os.getenv("API_KEY")
 MONGODB_URL = os.getenv('MONGODB_URL')
-COUNTRIES = ['EUR_2020','BE','DE','IE','FR']
+COUNTRIES = ['BE','DE','IE','FR']
 CATEGORIES = ['CP011'] + [f'CP011{i}' for i in range(1,10)] + ['CP012']
 START,END = '2020-01','2026-09'
 
