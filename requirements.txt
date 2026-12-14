@@ -1,6 +1,7 @@
-pymongo
+pymongo==4.20.3
 requests
-dotenv
-numpy 
+numpy
 pandas
-psycopg2-binary
+psycopg2-binary==2.9.13
+pyspark==4.0.1
+python-dotenv==1.2.4
