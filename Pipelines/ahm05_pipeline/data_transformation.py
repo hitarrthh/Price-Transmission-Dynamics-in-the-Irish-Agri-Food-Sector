@@ -18,23 +18,28 @@ EXPECTED_PRODUCTS = 42
 EXPECTED_MONTHS_PER_PRODUCT = 81
 OUTPUT_DIR = "Datasets/Processed"
 OUTPUT_FILE = "ahm05_transformed.csv"
-spark = (
-    SparkSession.builder
-    .appName("AHM05_Data_Transformation")
-    .master("local[2]")
-    .config("spark.executorEnv.PYSPARK_PYTHON", sys.executable)
-    .config("spark.python.worker.reuse", "true")
-    .getOrCreate()
-)
 
-def read_raw_data():
+def create_spark_session():
+    return (
+        SparkSession.builder
+        .appName("AHM05_Data_Transformation")
+        .master("local[2]")
+        .config("spark.executorEnv.PYSPARK_PYTHON", sys.executable)
+        .config("spark.python.worker.reuse", "true")
+        .getOrCreate()
+    )
+
+def read_raw_data(spark):
     client = MongoClient(MONGO_URL)
-    db = client[DATABASE_NAME]
-    collection = db[RAW_COLLECTION]
-    records = list(collection.find({},{"_id":0}))
-    df = spark.createDataFrame(records)
-    client.close()
-    return df
+    try:
+        db = client[DATABASE_NAME]
+        collection = db[RAW_COLLECTION]
+        records = list(collection.find({},{"_id":0}))
+        df = spark.createDataFrame(records)
+        client.close()
+        return df
+    finally:
+        client.close()
 
 def log_check(check_name, passed, detail):
     client = MongoClient(MONGO_URL)
@@ -149,14 +154,12 @@ def validate_2020_index(df):
 
     failures = []
 
-    # 1. Check all 42 products have a base average
     products_with_base = (df.filter(col("base_2020_avg").isNotNull() & (col("base_2020_avg") > 0)).select("code").distinct().count())
     passed = products_with_base == EXPECTED_PRODUCTS
     log_check("base_average_coverage", passed, f"Expected {EXPECTED_PRODUCTS} products, "f"found {products_with_base}")
     if not passed:
         failures.append("Base average coverage validation failed")
 
-    # 2. Check every product has exactly 12 records in 2020
     base_year_counts = (df.filter(col("date").between(lit("2020-01-01").cast("date"),lit("2020-12-31").cast("date"))).groupBy("code").agg(count("*").alias("month_count")))
     invalid_products = (base_year_counts.filter(col("month_count") != 12).count())
     product_count = base_year_counts.select("code").distinct().count()
@@ -165,14 +168,12 @@ def validate_2020_index(df):
     if not passed:
         failures.append("2020 monthly coverage validation failed")
 
-    # 3. Check index_2020 contains no NULL or non-positive values
     invalid_index = df.filter(col("index_2020").isNull() | (col("index_2020") <= 0)).count()
     passed = invalid_index == 0
     log_check("index_value_quality", passed, f"Expected 0 NULL or non-positive index values, "f"found {invalid_index}")
     if not passed:
         failures.append("Index value quality validation failed")
 
-    # 4. Check average 2020 index is approximately 100
     yearly_index_avg = (
         df.filter(col("date").between(lit("2020-01-01").cast("date"), lit("2020-12-31").cast("date"))).groupBy("code").agg(avg("index_2020").alias("average_index")))
     tolerance = 0.000001
@@ -182,7 +183,6 @@ def validate_2020_index(df):
     if not passed:
         failures.append("Base year index average validation failed")
 
-    # Stop pipeline if any validation fails
     if failures:
         raise ValueError(
             "2020 index validation failed: " + "; ".join(failures)
@@ -191,13 +191,8 @@ def validate_2020_index(df):
     print("All 2020 index validation checks passed!")
 
 def flag_outliers(df):
-    # 1. Define window for each product, ordered by date
     window_spec = (Window.partitionBy("code").orderBy("date"))
-
-    # 2. Get previous month's value
     df = df.withColumn("previous_value", lag("value").over(window_spec))
-
-    # 3. Calculate month-on-month percentage movement
     df = df.withColumn(
         "mom_pct",
         when(
@@ -209,11 +204,7 @@ def flag_outliers(df):
             ) * 100
         )
     )
-
-    # 4. Flag movements of at least 50% in either direction
     df = df.withColumn("outlier_flag", when(abs(col("mom_pct")) >= 50, True).otherwise(False))
-
-    # 5. Remove temporary columns
     df = df.drop("previous_value", "mom_pct")
 
     print("Outlier flagging completed.")
@@ -221,7 +212,6 @@ def flag_outliers(df):
         "Flagged records:",
         df.filter(col("outlier_flag") == True).count()
     )
-
     return df
 
 def save_processed_data(df):
@@ -233,11 +223,20 @@ def save_processed_data(df):
     print("Processed dataset saved successfully.")
     print("Output path:", output_path)
 
-if __name__ == "__main__":
-    df = read_raw_data()
+def run_ahm05_transformation(spark):
+    df = read_raw_data(spark)
     validate_raw_data(df)
     cleaned_df = clean_data(df)
+    cleaned_df.select("code", "name").distinct().orderBy("code").show(50, truncate=False)
     indexed_df = calculate_2020_index(cleaned_df)
     validate_2020_index(indexed_df)
     final_df = flag_outliers(indexed_df)
     save_processed_data(final_df)
+    return final_df
+
+if __name__ == "__main__":
+    spark = create_spark_session()
+    try:
+        run_ahm05_transformation(spark)
+    finally:
+        spark.stop()
