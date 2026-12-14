@@ -124,7 +124,7 @@ def rebase(df, rl):
 
 def build_final_table(df,rl):
     out = df.copy()
-    out['month_label'] = out['month_date'].dt.strftime('%m-%Y')
+    out['month_label'] = out['month_date'].dt.strftime('%m%Y')
     out = out[FINAL_COLS].sort_values(['month_date','country_code','category_code']).reset_index(drop = True)
 
     rl.check('final_columns',list(out.columns) == FINAL_COLS)

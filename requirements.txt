@@ -3,3 +3,4 @@ requests
 dotenv
 numpy 
 pandas
+psycopg2-binary
