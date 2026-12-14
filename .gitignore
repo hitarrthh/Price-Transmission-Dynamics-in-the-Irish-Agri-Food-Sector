@@ -6,3 +6,4 @@ Data/
 venv/
 __pycache__/
 *.pyc
+Datasets/Processed/consumer_food_prices/
