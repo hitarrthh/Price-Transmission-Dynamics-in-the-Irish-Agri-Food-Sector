@@ -1,4 +1,4 @@
-code,date,name,value,level,base_2020_avg,index_2020,outlier_flag
+code,date,agricultural_product,value,level,base_2020_avg,index_2020,outlier_flag
 01,2020-01-01,Agricultural output price index,102.37,2,100.64416666666666,101.71478724549361,False
 01,2020-02-01,Agricultural output price index,103.72,2,100.64416666666666,103.05614665529548,False
 01,2020-03-01,Agricultural output price index,100.51,2,100.64416666666666,99.8666920586555,False

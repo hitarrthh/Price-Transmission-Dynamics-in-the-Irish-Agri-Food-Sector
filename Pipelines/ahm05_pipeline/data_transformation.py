@@ -126,12 +126,12 @@ def clean_data(df):
     df = df.filter((col("TLIST(M1)") >= START_MONTH) & (col("TLIST(M1)") <= END_MONTH))
     df = df.withColumn("date", to_date( concat(col("TLIST(M1)"), lit("01")), "yyyyMMdd"))
     df = df.withColumn("code", when(trim(col("C02818V03389")) == "", None).otherwise(trim(col("C02818V03389"))))
-    df = df.withColumn("name", when( trim(col("Agricultural Product")) == "", None).otherwise(trim(col("Agricultural Product"))))
+    df = df.withColumn("agricultural_product", when( trim(col("Agricultural Product")) == "", None).otherwise(trim(col("Agricultural Product"))))
     df = df.withColumn("value", col("VALUE").cast("double"))
     df = df.withColumn("level", length(col("code")))
-    df = df.select("date", "code", "name", "value", "level")
+    df = df.select("date", "code", "agricultural_product", "value", "level")
 
-    required_columns = ["date", "code", "name", "value"]
+    required_columns = ["date", "code", "agricultural_product", "value"]
     null_counts = df.select([ count(when(col(c).isNull(), c)).alias(c) for c in required_columns]).first().asDict()
     total_nulls = sum(null_counts.values())
     if total_nulls > 0:
@@ -227,7 +227,7 @@ def run_ahm05_transformation(spark):
     df = read_raw_data(spark)
     validate_raw_data(df)
     cleaned_df = clean_data(df)
-    cleaned_df.select("code", "name").distinct().orderBy("code").show(50, truncate=False)
+    cleaned_df.select("code", "agricultural_product").distinct().orderBy("code").show(50, truncate=False)
     indexed_df = calculate_2020_index(cleaned_df)
     validate_2020_index(indexed_df)
     final_df = flag_outliers(indexed_df)

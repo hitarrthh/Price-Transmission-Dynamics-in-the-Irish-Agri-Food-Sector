@@ -10,7 +10,7 @@ load_dotenv()
 ROOT_DIR = Path(__file__).resolve().parents[2]
 DEFAULT_CSV = (ROOT_DIR/ "Datasets"/ "Processed"/ "ahm05_transformed.csv")
 TABLE_NAME = "ahm05_clean"
-COLUMNS = ["date","code","name","value","level","base_2020_avg","index_2020","outlier_flag"]
+COLUMNS = ["date","code","agricultural_product","value","level","base_2020_avg","index_2020","outlier_flag"]
 EXPECTED_ROWS = 3402
 EXPECTED_PRODUCTS = 42
 EXPECTED_DATES = 81
@@ -36,4 +36,4 @@ with conn, conn.cursor() as cur:
     execute_values(cur, f"INSERT INTO {TABLE_NAME} ({', '.join(COLUMNS)}) VALUES %s", rows)
 conn.close()
 
-print(f"Loaded {len(rows)} rows into food{TABLE_NAME}")
+print(f"Loaded {len(rows)} rows into {TABLE_NAME}")
