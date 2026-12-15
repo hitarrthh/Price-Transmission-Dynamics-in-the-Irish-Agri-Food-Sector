@@ -1,6 +1,6 @@
-CREATE TABLE IF NOT EXISTS (
-    retail_key PRIMARY KEY TEXT ,
-    group_key EXT NOT NULL,
+CREATE TABLE IF NOT EXISTS category_map(
+    retail_key TEXT PRIMARY KEY  ,
+    group_key TEXT NOT NULL,
     eurostat_code TEXT NOT NULL,
     farm_code TEXT
 );
