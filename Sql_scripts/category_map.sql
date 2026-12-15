@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS category_map(
-    retail_key TEXT PRIMARY KEY  ,
+    retail_key TEXT PRIMARY KEY,
     group_key TEXT NOT NULL,
     eurostat_code TEXT NOT NULL,
     farm_code TEXT
