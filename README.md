@@ -22,7 +22,7 @@ This project shows how the price changes from farmers to when it enters a retail
 PROJECT/
   __init__.py                 runs everything
   .env                        to store confidential variables
-  requirements.txt            contains all the de[endencies needed to run the project]
+  requirements.txt            contains all the dependencies needed to run the project
   Datasets/
     Raw/                      raw data storage
     Processed/                processed data storage
@@ -51,7 +51,7 @@ PROJECT/
         MONGODB_URL=mongodb://localhost:27017/
         API_KEY= <eurostat url>
         ```
-5. run 'python3 __init__.py' to get the dashboards. This will create the data bases handle the ETL for all the data and create dashboards. 
+5. run 'python3 `__init__.py`' to get the dashboards. This will create the data bases handle the ETL for all the data and create dashboards. 
 
 ## Exit
 To stop the dasboard press 'control + c' on terminal
