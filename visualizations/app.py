@@ -62,8 +62,17 @@ def load_data():
     return joined, eurostat, eurostat_table
 
 
+@st.cache_data(ttl=600)
 def load_consumer():
-    pass
+    engine = get_engine()
+
+    df = pd.read_sql(
+        "select * from consumer_food_prices",
+        engine,
+        parse_dates=["date"]
+    )
+
+    return df
 
 
 def load_amh05():
@@ -147,8 +156,59 @@ def visualize_eurostat(df, product):
     
 
 def visualize_consumer(df):
-    
-    pass
+    st.header("Consumer food price trend in Ireland")
+    price_trend = df.groupby("date", as_index=False)["index_2020"].mean()
+    fig = px.line(
+        price_trend,
+        x="date",
+        y="index_2020",
+        labels={
+            "date": "Year",
+            "index_2020": "Average Price Index (2020 = 100)"
+        }
+    )
+    st.plotly_chart(fig)
+
+    st.header("Product category comparison")
+    latest_date = df["date"].max()
+    product_category = df[df["date"] == latest_date]
+    product_category = product_category.groupby(
+        "product_category", as_index=False
+    )["index_2020"].mean()
+    product_category = product_category.sort_values(
+        "index_2020", ascending=False
+    )
+
+    fig = px.bar(
+        product_category,
+        x="index_2020",
+        y="product_category",
+        orientation="h",
+        title=f"Food Prices by Category - {latest_date:%B %Y}",
+        labels={
+            "index_2020": "Average Price Index (2020 = 100)",
+            "product_category": "Food Category"
+        }
+    )
+    st.plotly_chart(fig)
+
+    st.header("Monthly price changes")
+
+    monthly_change = df.groupby(
+        "date", as_index=False
+    )["monthly_price_change_percentage"].mean()
+
+    fig = px.line(
+        monthly_change,
+        x="date",
+        y="monthly_price_change_percentage",
+        labels={
+            "date": "Year",
+            "monthly_price_change_percentage": "Average Monthly Price Change (%)"
+        }
+    )
+
+    st.plotly_chart(fig)
 
 
 def visualize_amh05(df):
