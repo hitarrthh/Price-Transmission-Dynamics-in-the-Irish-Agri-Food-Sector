@@ -8,13 +8,11 @@ from sqlalchemy import create_engine
 
 load_dotenv()
 
-# ============================================================
-# SETTINGS
-# ============================================================
+
 
 JOINED_TABLE = "category_chain"
 
-# joined product -> Eurostat food category
+
 CATEGORY = {
     "meat": "CP0112", "dairy": "CP0114", "eggs": "CP0114", "cereals": "CP0111",
     "vegetables": "CP0117", "potatoes": "CP0117", "fruit": "CP0116",
@@ -31,9 +29,7 @@ COUNTRY_COLOURS = {"Ireland": "#009a49", "Belgium": "#b0a160",
                    "France": "#5b7fbd", "Germany": "#8c8c8c"}
 
 
-# ============================================================
-# DATABASE
-# ============================================================
+
 def get_engine():
     """Shared PostgreSQL connection, built from .env."""
     return create_engine(
@@ -74,11 +70,9 @@ def load_amh05():
     pass
 
 
-# ============================================================
-# JOINED + EUROSTAT CHARTS (done)
-# ============================================================
+
 def visualize_joined(df):
-    """Chapters 1 and 2: what happened at the farm and in Irish shops."""
+    
     df = df.rename(columns={"farm_index": "Farm gate", "retail_index": "Shop shelf"})
     latest_month = df["month_date"].max()
 
@@ -118,14 +112,11 @@ def visualize_joined(df):
                  title=f"Price change, 2020 average to {latest_month:%B %Y} (%)",
                  labels={"Change": "% change", "Food": ""})
     st.plotly_chart(fig)
-    st.caption("These are price indices, not euro prices: they show how fast each "
-               "price moved, not the farmer's share of the shop price. "
-               "Only foods with farm data are shown here.")
+    
     return product
 
 
 def visualize_eurostat(df, product):
-    """Chapters 3 and 4: Ireland's shop prices against other countries."""
     code = CATEGORY[product]
     latest_month = df["month_date"].max()
 
@@ -153,40 +144,26 @@ def visualize_eurostat(df, product):
     fig.update_xaxes(side="top")
     fig.update_layout(height=520, margin_t=100)
     st.plotly_chart(fig)
-    st.caption("Darker means prices have risen more since 2020. It does not show "
-               "which country is more expensive in euros.")
+    
 
-
-# ============================================================
-# CONSUMER CHARTS (to do)
-# ============================================================
 def visualize_consumer(df):
-    """CSV reference: date, consumer_product_name, product_category, price,
-    quantity, quantity_unit, index_2020, monthly_price_change_percentage."""
+    
     pass
 
 
-# ============================================================
-# AMH05 CHARTS (to do)
-# ============================================================
 def visualize_amh05(df):
-    """CSV reference: date, code, name, value, level, base_2020_avg,
-    index_2020, outlier_flag."""
+    
     pass
 
 
-# ============================================================
-# PAGE
-# ============================================================
 def farm_to_shelf_page():
-    st.title("🌾 Farm to shelf")
+    st.title("Farm to shelf")
     st.write("How food prices have moved from Irish farms to Irish shops, "
              "and how Ireland compares with Belgium, France and Germany.")
 
     joined_data, eurostat_data, eurostat_name = load_data()
     selected = visualize_joined(joined_data)
     visualize_eurostat(eurostat_data, selected)
-    st.caption(f"Source tables: {JOINED_TABLE} and {eurostat_name}")
 
 
 def consumer_page():
