@@ -271,6 +271,7 @@ def visualize_ahm05(df):
         }
     )
     st.plotly_chart(fig1)
+    save_figure(fig1, "ahm05_farm_output_prices")
 
     st.header("Farm output prices VS Farm input costs.")
     comp_df = df[df["code"].isin(["01","02"])]
@@ -284,9 +285,14 @@ def visualize_ahm05(df):
             "date": "Month",
             "index_2020": "Price Index (2020 = 100)",
             "agricultural_product": "Category"
+        },
+        color_discrete_map={
+            "Agricultural output price index": "#2e7d32",
+            "Agricultural input price index": "#ef6c00"
         }
     )
     st.plotly_chart(fig2)
+    save_figure(fig2, "ahm05_output_vs_input")
 
     st.header("Latest farm output price changes VS 2020.")
     selected_codes = ["01121", "01122", "01212", "01213", "01214", "01221", "01222"]
@@ -307,6 +313,7 @@ def visualize_ahm05(df):
         }
     )
     st.plotly_chart(fig3)
+    save_figure(fig3, "ahm05_latest_output_changes")
 
 def farm_to_shelf_page():
     st.title("Farm to shelf")
