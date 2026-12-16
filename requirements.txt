@@ -1,6 +1,10 @@
 pymongo
 requests
-dotenv
+python-dotenv
 numpy 
 pandas
 psycopg2-binary
+pyspark
+streamlit
+plotly
+sqlalchemy
