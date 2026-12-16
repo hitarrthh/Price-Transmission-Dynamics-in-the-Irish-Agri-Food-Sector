@@ -171,29 +171,44 @@ def visualize_eurostat(df, product):
     save_figure(fig, "eurostat_basket_heatmap")
     
 
+
 def visualize_consumer(df):
     st.header("Consumer food price trend in Ireland")
-    price_trend = df.groupby("date", as_index=False)["index_2020"].mean()
+    price_trend = df.groupby(
+        "date", as_index=False
+    )["index_2020"].mean()
+
     fig = px.line(
         price_trend,
         x="date",
         y="index_2020",
+        title="Consumer Food Price Trend in Ireland",
         labels={
             "date": "Year",
             "index_2020": "Average Price Index (2020 = 100)"
         }
     )
+
+    fig.update_traces(line_color="green", line_width=3)
+
+    fig.update_layout(hovermode="x unified")
+
     st.plotly_chart(fig)
     save_figure(fig, "consumer_price_trend")
-
     st.header("Product category comparison")
     latest_date = df["date"].max()
     product_category = df[df["date"] == latest_date]
+
     product_category = product_category.groupby(
         "product_category", as_index=False
     )["index_2020"].mean()
+
     product_category = product_category.sort_values(
-        "index_2020", ascending=False
+        "index_2020"
+    )
+
+    product_category["product_category"] = (
+        product_category["product_category"].str.title()
     )
 
     fig = px.bar(
@@ -201,12 +216,16 @@ def visualize_consumer(df):
         x="index_2020",
         y="product_category",
         orientation="h",
+        text_auto=".2f",
         title=f"Food Prices by Category - {latest_date:%B %Y}",
         labels={
             "index_2020": "Average Price Index (2020 = 100)",
-            "product_category": "Food Category"
+            "product_category": ""
         }
     )
+    fig.update_traces(marker_color="orange")
+
+    fig.update_layout(margin_l=200)
     st.plotly_chart(fig)
     save_figure(fig, "consumer_category_comparison")
 
@@ -220,14 +239,19 @@ def visualize_consumer(df):
         monthly_change,
         x="date",
         y="monthly_price_change_percentage",
+        title="Monthly Food Price Changes in Ireland",
         labels={
             "date": "Year",
-            "monthly_price_change_percentage": "Average Monthly Price Change (%)"
+            "monthly_price_change_percentage":
+                "Average Monthly Price Change (%)"
         }
     )
 
+    fig.update_traces(line_color="blue", line_width=2)  
+    fig.update_layout(hovermode="x unified")
     st.plotly_chart(fig)
     save_figure(fig, "consumer_monthly_price_change")
+
 
 
 def visualize_ahm05(df):
