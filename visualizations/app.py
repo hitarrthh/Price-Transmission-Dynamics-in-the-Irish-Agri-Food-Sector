@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 import pandas as pd
 import plotly.express as px
@@ -11,6 +12,7 @@ load_dotenv()
 
 
 JOINED_TABLE = "category_chain"
+FIGURES_DIR = Path(__file__).resolve().parent.parent / "figures"
 
 
 CATEGORY = {
@@ -62,6 +64,14 @@ def load_data():
     return joined, eurostat, eurostat_table
 
 
+def save_figure(fig, name):
+    """Save a chart as figures/<name>.png. The same name overwrites the old
+    file, so re-running the app never creates duplicate images."""
+    FIGURES_DIR.mkdir(exist_ok=True)
+    fig.write_image(FIGURES_DIR / f"{name}.png", width=1200,
+                    height=fig.layout.height or 650, scale=2)
+
+
 @st.cache_data(ttl=600)
 def load_consumer():
     engine = get_engine()
@@ -109,6 +119,7 @@ def visualize_joined(df):
     fig.add_hline(y=100, line_dash="dot", line_color="grey")
     fig.update_layout(hovermode="x unified")
     st.plotly_chart(fig)
+    save_figure(fig, f"joined_farm_vs_shop_{product}")
 
     st.header("2. Who has seen the bigger rise?")
     now = df[(df["month_date"] == latest_month) & df["Farm gate"].notna()]
@@ -121,6 +132,7 @@ def visualize_joined(df):
                  title=f"Price change, 2020 average to {latest_month:%B %Y} (%)",
                  labels={"Change": "% change", "Food": ""})
     st.plotly_chart(fig)
+    save_figure(fig, "joined_price_change_by_food")
     
     return product
 
@@ -139,6 +151,7 @@ def visualize_eurostat(df, product):
     fig.update_traces(line_width=4, selector={"name": "Ireland"})
     fig.update_layout(hovermode="x unified")
     st.plotly_chart(fig)
+    save_figure(fig, f"eurostat_country_lines_{code}")
 
     st.header("4. The whole food basket")
     now = df[df["month_date"] == latest_month]
@@ -153,6 +166,7 @@ def visualize_eurostat(df, product):
     fig.update_xaxes(side="top")
     fig.update_layout(height=520, margin_t=100)
     st.plotly_chart(fig)
+    save_figure(fig, "eurostat_basket_heatmap")
     
 
 def visualize_consumer(df):
@@ -168,6 +182,7 @@ def visualize_consumer(df):
         }
     )
     st.plotly_chart(fig)
+    save_figure(fig, "consumer_price_trend")
 
     st.header("Product category comparison")
     latest_date = df["date"].max()
@@ -191,6 +206,7 @@ def visualize_consumer(df):
         }
     )
     st.plotly_chart(fig)
+    save_figure(fig, "consumer_category_comparison")
 
     st.header("Monthly price changes")
 
@@ -209,6 +225,7 @@ def visualize_consumer(df):
     )
 
     st.plotly_chart(fig)
+    save_figure(fig, "consumer_monthly_price_change")
 
 
 def visualize_amh05(df):
@@ -227,21 +244,21 @@ def farm_to_shelf_page():
 
 
 def consumer_page():
-    st.title("🛒 Consumer prices")
+    st.title(" Consumer prices")
     visualize_consumer(load_consumer())
 
 
 def amh05_page():
-    st.title("🚜 AMH05")
+    st.title("AMH05")
     visualize_amh05(load_amh05())
 
 
 def main():
-    st.set_page_config(page_title="Farm to shelf", page_icon="🌾", layout="centered")
+    st.set_page_config(page_title="Farm to shelf", layout="centered")
     page = st.navigation([
-        st.Page(farm_to_shelf_page, title="Farm to shelf", icon="🌾", default=True),
-        st.Page(consumer_page, title="Consumer prices", icon="🛒"),
-        st.Page(amh05_page, title="AMH05", icon="🚜"),
+        st.Page(farm_to_shelf_page, title="Farm to shelf", default=True),
+        st.Page(consumer_page, title="Consumer prices"),
+        st.Page(amh05_page, title="AMH05"),
     ])
     page.run()
 
