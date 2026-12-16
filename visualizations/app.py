@@ -84,11 +84,13 @@ def load_consumer():
 
     return df
 
-
-def load_amh05():
-    pass
-
-
+@st.cache_data(ttl=600)
+def load_ahm05():
+    engine = get_engine()
+    df = pd.read_sql("select * from ahm05_clean", engine, parse_dates=["date"])
+    if df.empty:
+        st.warning("AHM05 data is not available in the database.")
+    return df
 
 def visualize_joined(df):
     
@@ -228,10 +230,59 @@ def visualize_consumer(df):
     save_figure(fig, "consumer_monthly_price_change")
 
 
-def visualize_amh05(df):
-    
-    pass
+def visualize_ahm05(df):
+    st.header("Farm output prices over time.")
+    selected_product = ["Cereals including seeds", "Fruit and Vegetables", "Cattle", "Pigs", "Milk", "Eggs"]
+    output_df = df[df["agricultural_product"].isin(selected_product)].copy()
+    fig1 = px.line(
+        output_df,
+        x="date",
+        y="index_2020",
+        color="agricultural_product",
+        title="Farm Output Price Index (2020 = 100)",
+        labels={
+            "date": "Month",
+            "index_2020": "Price Index (2020 = 100)",
+            "agricultural_product": "Product"
+        }
+    )
+    st.plotly_chart(fig1)
 
+    st.header("Farm output prices VS Farm input costs.")
+    comp_df = df[df["code"].isin(["01","02"])]
+    fig2 = px.line(
+        comp_df,
+        x="date",
+        y="index_2020",
+        color="agricultural_product",
+        title="Farm Output Prices vs Farm Input Costs",
+        labels={
+            "date": "Month",
+            "index_2020": "Price Index (2020 = 100)",
+            "agricultural_product": "Category"
+        }
+    )
+    st.plotly_chart(fig2)
+
+    st.header("Latest farm output price changes VS 2020.")
+    selected_codes = ["01121", "01122", "01212", "01213", "01214", "01221", "01222"]
+    latest_date = df["date"].max()
+    latest_df = df[(df["date"] == latest_date)&(df["code"].isin(selected_codes))].copy()
+    latest_df["change_vs_2020"] = latest_df["index_2020"] - 100
+    latest_df = latest_df.sort_values("change_vs_2020", ascending=True)
+
+    fig3 = px.bar(
+        latest_df,
+        x="change_vs_2020",
+        y="agricultural_product",
+        orientation="h",
+        title=f"Price Change Relative to 2020 ({latest_date:%B %Y})",
+        labels={
+            "change_vs_2020": "Change in index points vs 2020",
+            "agricultural_product": "Agricultural Product"
+        }
+    )
+    st.plotly_chart(fig3)
 
 def farm_to_shelf_page():
     st.title("Farm to shelf")
@@ -248,9 +299,9 @@ def consumer_page():
     visualize_consumer(load_consumer())
 
 
-def amh05_page():
-    st.title("AMH05")
-    visualize_amh05(load_amh05())
+def ahm05_page():
+    st.title("AHM05")
+    visualize_ahm05(load_ahm05())
 
 
 def main():
@@ -258,7 +309,7 @@ def main():
     page = st.navigation([
         st.Page(farm_to_shelf_page, title="Farm to shelf", default=True),
         st.Page(consumer_page, title="Consumer prices"),
-        st.Page(amh05_page, title="AMH05"),
+        st.Page(ahm05_page, title="AHM05"),
     ])
     page.run()
 
