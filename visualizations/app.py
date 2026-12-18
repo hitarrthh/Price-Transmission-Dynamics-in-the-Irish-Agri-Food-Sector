@@ -29,6 +29,14 @@ LABEL = {
 STAGE_COLOURS = {"Farm gate": "#2e7d32", "Shop shelf": "#ef6c00"}
 COUNTRY_COLOURS = {"Ireland": "#009a49", "Belgium": "#b0a160",
                    "France": "#5b7fbd", "Germany": "#8c8c8c"}
+colour_map = {
+    "Cereals including seeds": "#636EFA",
+    "Fruit and Vegetables": "#EF553B",
+    "Cattle": "#00CC96",
+    "Pigs": "#AB63FA",
+    "Milk": "#FFA15A",
+    "Eggs": "#19D3F3"
+}
 
 
 
@@ -263,6 +271,7 @@ def visualize_ahm05(df):
         x="date",
         y="index_2020",
         color="agricultural_product",
+        color_discrete_map=colour_map,
         title="Farm Output Price Index (2020 = 100)",
         labels={
             "date": "Month",
