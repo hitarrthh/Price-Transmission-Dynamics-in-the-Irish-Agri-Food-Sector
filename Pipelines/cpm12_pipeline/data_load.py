@@ -15,17 +15,13 @@ spark = SparkSession.builder \
 
 df = spark.read.parquet("Datasets/Processed/consumer_food_prices")
 
-
 host = os.getenv("PG_HOST")
 port = os.getenv("PG_PORT")
 database = os.getenv("PG_DB")
 user = os.getenv("PG_USER")
 password = os.getenv("PG_PASSWORD")
 
-
 url = f"jdbc:postgresql://{host}:{port}/{database}"
-
-
 connection = psycopg2.connect(
     host=host,
     port=port,
@@ -34,16 +30,12 @@ connection = psycopg2.connect(
     password=password
 )
 
-
-# Remove old records to avoid duplicates
 cursor = connection.cursor()
 cursor.execute("truncate table consumer_food_prices")
 connection.commit()
 cursor.close()
 connection.close()
 
-
-# Load data into PostgreSQL
 df.write.format("jdbc") \
         .option("url", url) \
         .option("dbtable", "consumer_food_prices") \
