@@ -16,6 +16,15 @@ This project shows how the price changes from farmers to when it enters a retail
 4. A streamlit dashboard is created which will read data from the postgeSQL.
 5. 'figures\' sotres the charts in the dashboard as ong files
 
+## CPM12 Pipeline
+
+1. Extracted CSV files from CSO and imported 13,604 records into a MongoDB database using Python and PyMongo libraries.
+2. Data cleaning and transformation using PySpark from January 2020 till September 2026.
+3. Extracted product name, quantity and unit using regular expression and categorized 61 products into 10 groups.
+4. Computed 2020-based price index and month-on-month percentage change with Spark SQL.
+5. Verified 4,941 records and 13 columns, stored in the Parquet file format and imported to the PostgreSQL database via Spark JDBC.
+6. Analysed and visualised using Pandas and Plotly.
+
 ## Project structure
 
 ```
